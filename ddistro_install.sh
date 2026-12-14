@@ -22,9 +22,18 @@ cd /home/dwemer/MeloTTS || {
     exit 1
 }
 
+# fugashi and mecab-python3 have no Python 3.13 wheels and need MeCab to build; Debian 13's python3 is 3.13.
+[ -x /usr/local/bin/ddistro_python311 ] || handle_error "Update DwemerDistro, then install MeloTTS again."
+PYTHON311="$(/usr/local/bin/ddistro_python311)" || handle_error "Python 3.11 could not be prepared."
+if [ -e /home/dwemer/python-melotts/bin/python ] &&
+   [ "$(/home/dwemer/python-melotts/bin/python -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" != "3.11" ]; then
+    echo "Rebuilding the MeloTTS environment with Python 3.11."
+    rm -rf /home/dwemer/python-melotts
+fi
+
 # Create Python virtual environment
 echo "Creating Python virtual environment..."
-python3 -m venv /home/dwemer/python-melotts || handle_error "Failed to create virtual environment"
+"$PYTHON311" -m venv /home/dwemer/python-melotts || handle_error "Failed to create virtual environment"
 
 # Activate virtual environment
 echo "Activating virtual environment..."
@@ -36,7 +45,7 @@ pytorch_gpu_available() {
 
     [ -r /var/lib/dwemerdistro/cuda-selection.env ] || return 1
     grep -qx 'CUDA_PYTORCH_SUPPORTED=1' /var/lib/dwemerdistro/cuda-selection.env || return 1
-    cuda_home="$(sed -n 's|^CUDA_HOME=\(/usr/local/cuda-\(12\.8\|13\.0\)\)$|\1|p' /var/lib/dwemerdistro/cuda-selection.env | head -n 1)"
+    cuda_home="$(sed -n 's#^CUDA_HOME=\(/usr/local/cuda-\(12\.8\|13\.0\|13\.1\)\)$#\1#p' /var/lib/dwemerdistro/cuda-selection.env | head -n 1)"
     [ -n "$cuda_home" ] && [ -x "$cuda_home/bin/nvcc" ]
 }
 
